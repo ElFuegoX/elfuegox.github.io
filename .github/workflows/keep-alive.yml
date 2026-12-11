@@ -43,7 +43,9 @@ jobs:
           if [ -n "$VOICENOTE_CRON_SECRET" ]; then
             ping "https://voicenote-y3gm.onrender.com/api/cron/keepalive" -H "Authorization: Bearer $VOICENOTE_CRON_SECRET"
           else
-            ping "https://voicenote-y3gm.onrender.com/api/cron/keepalive"
+            # Sans le secret, la route keepalive répond 401. On lit donc les notes d'un appareil
+            # fictif : la réponse est vide ([]), mais la requête passe par la base et la garde active.
+            ping "https://voicenote-y3gm.onrender.com/api/notes" -H "X-Device-Id: keep-alive-github"
           fi
           echo "Réponse du backend VoiceNote : $(head -c 300 /tmp/body 2>/dev/null)"
 
