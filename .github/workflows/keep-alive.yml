@@ -1,0 +1,25 @@
+# Garde les démos (Thomas sur Hugging Face, VoiceNote) éveillées.
+# Ne modifie pas le site : GitHub Pages ignore le dossier .github.
+# (Un Space Hugging Face gratuit s'endort après ~48 h sans visite.)
+name: Keep demos awake
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"   # toutes les 12 heures
+  workflow_dispatch:          # bouton "Run workflow" pour lancer à la main
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping des démos
+        run: |
+          urls=(
+            "https://elfuegox-bible-bot.hf.space/"
+            "https://voice-note-ebon.vercel.app/"
+            # "https://URL-DU-BACKEND-VOICENOTE/"   # à décommenter si le backend FastAPI est hébergé ailleurs (Render, etc.)
+          )
+          for u in "${urls[@]}"; do
+            code=$(curl -s -o /dev/null -L -m 120 -w '%{http_code}' "$u" || echo 000)
+            echo "$u -> $code"
+          done
