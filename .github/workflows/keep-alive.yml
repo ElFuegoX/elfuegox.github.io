@@ -22,8 +22,17 @@ jobs:
         run: |
           echec=0
           ping() {
-            code=$(curl -s -o /tmp/body -L -m 180 -w '%{http_code}' "$@" || true)
-            echo "$1 -> $code"
+            rc=0; rm -f /tmp/body
+            code=$(curl -s -o /tmp/body -L -m 180 -w '%{http_code}' "$@") || rc=$?
+            case "$rc" in
+              0) raison="" ;;
+              6) raison=" (adresse introuvable : service supprimé ?)" ;;
+              7) raison=" (connexion refusée)" ;;
+              28) raison=" (aucune réponse en 3 min : serveur bloqué au démarrage ?)" ;;
+              35|60) raison=" (erreur TLS)" ;;
+              *) raison=" (erreur curl $rc)" ;;
+            esac
+            echo "$1 -> HTTP $code$raison"
             case "$code" in 2*) ;; *) echec=1 ;; esac
           }
 
@@ -36,6 +45,6 @@ jobs:
           else
             ping "https://voicenote-y3gm.onrender.com/api/cron/keepalive"
           fi
-          echo "Réponse du backend VoiceNote : $(head -c 300 /tmp/body)"
+          echo "Réponse du backend VoiceNote : $(head -c 300 /tmp/body 2>/dev/null)"
 
           exit $echec
