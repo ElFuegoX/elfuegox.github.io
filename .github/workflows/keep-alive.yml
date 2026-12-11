@@ -1,6 +1,8 @@
 # Garde les démos (Thomas sur Hugging Face, VoiceNote) éveillées.
 # Ne modifie pas le site : GitHub Pages ignore le dossier .github.
-# (Un Space Hugging Face gratuit s'endort après ~48 h sans visite.)
+# Un Space Hugging Face gratuit s'endort après ~48 h sans visite, et un projet
+# Supabase gratuit (base de VoiceNote) se met en pause après 7 jours sans activité.
+# Si une démo ne répond pas, l'exécution échoue et GitHub t'envoie un e-mail.
 name: Keep demos awake
 
 on:
@@ -13,13 +15,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping des démos
+        env:
+          # Facultatif : si CRON_SECRET est défini sur Render pour VoiceNote,
+          # ajoute la même valeur en secret GitHub nommé VOICENOTE_CRON_SECRET.
+          VOICENOTE_CRON_SECRET: ${{ secrets.VOICENOTE_CRON_SECRET }}
         run: |
-          urls=(
-            "https://elfuegox-bible-bot.hf.space/"
-            "https://voice-note-ebon.vercel.app/"
-            # "https://URL-DU-BACKEND-VOICENOTE/"   # à décommenter si le backend FastAPI est hébergé ailleurs (Render, etc.)
-          )
-          for u in "${urls[@]}"; do
-            code=$(curl -s -o /dev/null -L -m 120 -w '%{http_code}' "$u" || echo 000)
-            echo "$u -> $code"
-          done
+          echec=0
+          ping() {
+            code=$(curl -s -o /tmp/body -L -m 180 -w '%{http_code}' "$@" || true)
+            echo "$1 -> $code"
+            case "$code" in 2*) ;; *) echec=1 ;; esac
+          }
+
+          ping "https://elfuegox-bible-bot.hf.space/"
+          ping "https://voice-note-ebon.vercel.app/"
+
+          # Backend VoiceNote sur Render : réveille le serveur et interroge la base Supabase
+          if [ -n "$VOICENOTE_CRON_SECRET" ]; then
+            ping "https://voicenote-y3gm.onrender.com/api/cron/keepalive" -H "Authorization: Bearer $VOICENOTE_CRON_SECRET"
+          else
+            ping "https://voicenote-y3gm.onrender.com/api/cron/keepalive"
+          fi
+          echo "Réponse du backend VoiceNote : $(head -c 300 /tmp/body)"
+
+          exit $echec
